@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>monofind — Бюро находок</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --surface: #F8F8F8;
+      --ink: #000000;
+      --muted: #555555;
+      --border: #E0E0E0;
+      --border-strong: #000000;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 0px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 9px 14px;
+      font-weight: 600;
+      font-size: 13px;
+      line-height: 1.2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+    }
+
+    button:hover {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    button:active {
+      transform: translate(1px, 1px);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--ink);
+      color: var(--bg);
+      border: 1px solid var(--ink);
+    }
+
+    .btn-primary:hover {
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .btn-ghost {
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    .site-header {
+      border-bottom: 1px solid var(--border-strong);
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 0;
+      flex-wrap: wrap;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      text-transform: lowercase;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stats-strip {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .stats-strip strong {
+      color: var(--ink);
+    }
+
+    /* Controls Bar */
+    .controls-section {
+      padding: 20px 0 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .controls-top {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 300px;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      width: 16px;
+      height: 16px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 10px 72px 10px 36px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--bg);
+      font-size: 14px;
+      min-width: 0;
+    }
+
+    .search-input::placeholder {
+      color: var(--muted);
+    }
+
+    .search-right {
+      position: absolute;
+      right: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      background: var(--surface);
+      pointer-events: none;
+    }
+
+    .clear-search-btn {
+      padding: 3px 7px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      display: none;
+    }
+
+    .clear-search-btn.visible {
+      display: inline-flex;
+    }
+
+    .type-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0;
+    }
+
+    .type-tab {
+      border: 1px solid var(--border-strong);
+      margin-left: -1px;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+
+    .type-tab:first-child {
+      margin-left: 0;
+    }
+
+    .type-tab.active {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .controls-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .category-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .filter-pill.active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    .archive-toggle {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .archive-toggle.active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    /* Feed Grid */
+    .feed-section {
+      padding: 24px 0 48px;
+      min-height: 55vh;
+    }
+
+    .feed-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .feed-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 1023px) {
+      .feed-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 639px) {
+      .feed-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .container {
+        padding: 0 14px;
+      }
+
+      .header-inner {
+        padding: 12px 0;
+      }
+
+      .stats-strip {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .type-tabs {
+        width: 100%;
+      }
+
+      .type-tab {
+        flex: 1 1 auto;
+      }
+    }
+
+    /* Item Card */
+    .card {
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      min-width: 0;
+      transition: background-color 0.12s ease;
+    }
+
+    .card.is-returned {
+      background: var(--surface);
+      border-color: var(--border);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      text-transform: uppercase;
+      display: inline-block;
+    }
+
+    .badge-lost {
+      background: var(--ink);
+      color: var(--bg);
+      border: 1px solid var(--ink);
+    }
+
+    .badge-found {
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--ink);
+    }
+
+    .badge-returned {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px dashed var(--muted);
+    }
+
+    .category-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      background: var(--surface);
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .card.is-returned .card-title {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .card-location {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .card-location svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .card-desc {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .card.is-returned .card-desc {
+      color: var(--muted);
+    }
+
+    .card-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-contact-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .contact-btn {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      text-align: left;
+    }
+
+    .contact-btn:hover {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .card-date {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .card-actions .btn-status {
+      flex: 1 1 auto;
+    }
+
+    /* Empty State */
+    .empty-state {
+      grid-column: 1 / -1;
+      border: 1px dashed var(--border-strong);
+      background: var(--surface);
+      padding: 40px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .empty-state h3 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .empty-state p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 420px;
+      font-size: 14px;
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border-strong);
+      background: var(--surface);
+      padding: 20px 0;
+      font-size: 13px;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .footer-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .footer-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 560px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 2px solid var(--ink);
+      padding: 22px;
+      position: relative;
+    }
+
+    .modal-dialog-wide {
+      max-width: 720px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .field-control {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--bg);
+      font-size: 14px;
+    }
+
+    textarea.field-control {
+      resize: vertical;
+      min-height: 82px;
+    }
+
+    .field-error {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink);
+      background: var(--surface);
+      border-left: 3px solid var(--ink);
+      padding: 4px 8px;
+      display: none;
+    }
+
+    .field-error.visible {
+      display: block;
+    }
+
+    .segmented-control {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .segmented-btn {
+      border: 1px solid var(--ink);
+      background: var(--bg);
+      color: var(--ink);
+      padding: 10px;
+    }
+
+    .segmented-btn + .segmented-btn {
+      margin-left: -1px;
+    }
+
+    .segmented-btn.active {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .chip-btn.active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Sprint / Team Modal Tables */
+    .sprint-block {
+      margin-bottom: 18px;
+    }
+
+    .sprint-block h4 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-family: var(--font-mono);
+    }
+
+    .team-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .team-table th,
+    .team-table td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .team-table th {
+      background: var(--surface);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .moscow-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .trello-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: var(--bg);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .trello-link:hover {
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      width: calc(100% - 32px);
+      max-width: 440px;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background: var(--ink);
+      color: var(--bg);
+      border: 1px solid var(--ink);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.18);
+    }
+
+    .toast-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .toast-msg {
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .toast-undo-btn {
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--bg);
+      padding: 5px 10px;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .toast-undo-btn:hover {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--bg);
+    }
+
+    .toast-progress {
+      width: 100%;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.25);
+      overflow: hidden;
+    }
+
+    .toast-progress-bar {
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      transform-origin: left center;
+      animation: toastShrink 5s linear forwards;
+    }
+
+    @keyframes toastShrink {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-block">
+        <h1 class="brand-title">monofind</h1>
+        <span class="brand-sub">бюро находок / sprint mvp</span>
+      </div>
+      <div class="header-actions">
+        <div class="stats-strip" aria-live="polite">
+          <span>Активных: <strong id="stat-active">0</strong></span>
+          <span>Возвращено: <strong id="stat-returned">0</strong></span>
+        </div>
+        <button type="button" id="open-team-btn" class="btn-ghost">Команда / Спринт</button>
+        <button type="button" id="open-create-btn" class="btn-primary">+ Добавить объявление</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="controls-section" aria-label="Поиск и фильтры">
+      <div class="container">
+        <div class="controls-top">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <label for="search-input" class="sr-only">Поиск по объявлениям</label>
+            <input
+              type="text"
+              id="search-input"
+              class="search-input"
+              placeholder="Поиск по названию, описанию или локации..."
+              autocomplete="off"
+            >
+            <div class="search-right">
+              <button type="button" id="clear-search-btn" class="clear-search-btn" aria-label="Очистить поиск">Очистить</button>
+              <span class="kbd-hint" aria-hidden="true">/</span>
+            </div>
+          </div>
+
+          <div id="type-filters" class="type-tabs" role="tablist" aria-label="Фильтр по типу объявления">
+            <button type="button" class="type-tab active" data-type="all" role="tab" aria-selected="true">Все</button>
+            <button type="button" class="type-tab" data-type="lost" role="tab" aria-selected="false">Потеряно</button>
+            <button type="button" class="type-tab" data-type="found" role="tab" aria-selected="false">Найдено</button>
+          </div>
+        </div>
+
+        <div class="controls-bottom">
+          <div id="category-filters" class="category-pills" aria-label="Фильтр по категориям"></div>
+          <button type="button" id="toggle-archived-btn" class="archive-toggle">Скрыть возвращенные</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="feed-section" aria-label="Лента объявлений">
+      <div class="container">
+        <div class="feed-meta-row">
+          <span id="feed-count">Показано: 0</span>
+          <span>Клик по контакту копирует его в буфер</span>
+        </div>
+        <div id="feed-grid" class="feed-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-meta">
+        <span><strong>monofind</strong></span>
+        <span>/ — поиск</span>
+        <span>Esc — закрыть окно</span>
+      </div>
+      <div class="footer-actions">
+        <button type="button" id="footer-team-btn" class="btn-ghost btn-sm">О команде / Sprint Board</button>
+        <button type="button" id="reset-demo-btn" class="btn-ghost btn-sm">Сбросить демо</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal: Create Listing -->
+  <div id="create-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="create-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="create-modal-title" class="modal-title">Новое объявление</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="create-modal" aria-label="Закрыть форму">Закрыть</button>
+      </div>
+
+      <form id="create-form" class="form-grid" novalidate>
+        <div class="field-group">
+          <span class="field-label">Тип объявления</span>
+          <div id="type-segmented" class="segmented-control">
+            <button type="button" class="segmented-btn active" data-form-type="lost">Потеряно</button>
+            <button type="button" class="segmented-btn" data-form-type="found">Найдено</button>
+          </div>
+          <input type="hidden" id="field-type" value="lost">
+        </div>
+
+        <div class="field-group">
+          <label for="field-title" class="field-label">Название предмета *</label>
+          <input type="text" id="field-title" class="field-control" maxlength="120" placeholder="Например: Ключи от аудитории 305">
+          <div class="field-error" data-error-for="title"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="field-category" class="field-label">Категория *</label>
+          <div id="quick-chips" class="quick-chips" aria-label="Быстрый выбор категории">
+            <button type="button" class="chip-btn" data-chip="Телефон">Телефон</button>
+            <button type="button" class="chip-btn" data-chip="Ключи">Ключи</button>
+            <button type="button" class="chip-btn" data-chip="Документы">Документы</button>
+            <button type="button" class="chip-btn" data-chip="Рюкзак">Рюкзак</button>
+            <button type="button" class="chip-btn" data-chip="Наушники">Наушники</button>
+            <button type="button" class="chip-btn" data-chip="Другое">Другое</button>
+          </div>
+          <input type="text" id="field-category" class="field-control" maxlength="40" placeholder="Выберите тег выше или введите категорию">
+          <div class="field-error" data-error-for="category"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="field-location" class="field-label">Локация *</label>
+          <input type="text" id="field-location" class="field-control" maxlength="120" placeholder="Например: Коворкинг, 2 этаж, стол у окна">
+          <div class="field-error" data-error-for="location"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="field-description" class="field-label">Описание *</label>
+          <textarea id="field-description" class="field-control" maxlength="400" placeholder="Особые приметы, цвет, чехол, время находки или потери"></textarea>
+          <div class="field-error" data-error-for="description"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="field-contact" class="field-label">Контакт для связи (телефон или Telegram) *</label>
+          <input type="text" id="field-contact" class="field-control" maxlength="80" placeholder="Например: @username или +7 700 123 45 67">
+          <div class="field-error" data-error-for="contact"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-ghost" data-close-modal="create-modal">Отмена</button>
+          <button type="submit" class="btn-primary">Опубликовать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Team & Sprint Board -->
+  <div id="team-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="team-modal-title">
+    <div class="modal-dialog modal-dialog-wide">
+      <div class="modal-header">
+        <h2 id="team-modal-title" class="modal-title">О команде / Sprint Board</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="team-modal" aria-label="Закрыть окно">Закрыть</button>
+      </div>
+
+      <div class="sprint-block">
+        <h4>Команда Workshop 2 (Спринт 1 день)</h4>
+        <table class="team-table">
+          <thead>
+            <tr>
+              <th>Участник</th>
+              <th>Роль</th>
+              <th>Фокус в MVP</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Назар</td>
+              <td>Team Lead / PM &amp; Pitcher</td>
+              <td>MoSCoW-скоуп, Stand-Up, деплой и питч</td>
+            </tr>
+            <tr>
+              <td>Байбол</td>
+              <td>Frontend</td>
+              <td>Лента, фильтры, debounce-поиск, Undo-тост</td>
+            </tr>
+            <tr>
+              <td>Абдулла</td>
+              <td>Backend</td>
+              <td>Слой StorageService, демо-данные, XSS, валидация</td>
+            </tr>
+            <tr>
+              <td>Али</td>
+              <td>Designer</td>
+              <td>Черно-белая дизайн-система, Quick Chips, адаптив</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sprint-block">
+        <h4>Статус по MoSCoW</h4>
+        <ul class="moscow-list">
+          <li><strong>Must have:</strong> создание и удаление карточек, лента с ч/б бейджами, рабочие контролы, XSS-защита.</li>
+          <li><strong>Should have:</strong> живой поиск (150 мс), фильтры по типу и категориям, статус «Возвращено», сохранение в localStorage.</li>
+          <li><strong>Could have:</strong> копирование контакта в 1 клик, Quick Chips, Undo-уведомление (5 сек), шорткаты (/ и Esc), эта сводка.</li>
+          <li><strong>Won't have:</strong> авторизация, чат и серверная БД (код готов к подключению API через StorageService).</li>
+        </ul>
+      </div>
+
+      <div class="sprint-block">
+        <h4>Правила процесса</h4>
+        <p style="margin: 0; font-size: 13px; color: var(--muted);">
+          Stand-Up 15–20 мин · Правило 1-го часа (блокер &gt; 60 мин эскалируется команде) · 1 карточка = 1 хозяин · WIP &le; 2 на участника.
+        </p>
+      </div>
+
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
+        <a
+          class="trello-link"
+          href="https://trello.com/b/j1UCvCGH/monofind-workshop-2-hackathon-sprint-1-day"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Открыть доску Trello</a>
+        <button type="button" class="btn-ghost" data-close-modal="team-modal">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    // 1. Data & Storage Service (Backend-ready)
+    // Абдулла (Backend): чтобы перейти с localStorage на серверное API,
+    // достаточно заменить тело методов getAll/create/update/remove/restore на fetch('/api/items').
+    const StorageService = (() => {
+      const STORAGE_KEY = 'monofind_items_v1';
+      const SEED_FLAG = 'monofind_seeded_v1';
+
+      const DEMO_ITEMS = [
+        {
+          id: 'mf-demo-1',
+          type: 'lost',
+          title: 'Черные наушники Sony WH-1000XM5 в кейсе',
+          category: 'Наушники',
+          location: 'Коворкинг, 2 этаж, зона хакатона',
+          description: 'Лежали в жестком черном чехле рядом с розетками у большого стола. Внутри короткий кабель USB-C.',
+          contact: '@baibol_dev',
+          returned: false,
+          createdAt: '2026-12-09T09:15:00.000Z'
+        },
+        {
+          id: 'mf-demo-2',
+          type: 'found',
+          title: 'Связка ключей с черным брелоком-меткой',
+          category: 'Ключи',
+          location: 'Холл 1 этажа, стойка регистрации',
+          description: 'Три металлических ключа и магнитный пропуск без подписи. Найдены на диване у входа в 10:20.',
+          contact: '+7 701 442 18 90',
+          returned: false,
+          createdAt: '2026-12-09T10:25:00.000Z'
+        },
+        {
+          id: 'mf-demo-3',
+          type: 'lost',
+          title: 'Студенческий пропуск и карта в кардхолдере',
+          category: 'Документы',
+          location: 'Аудитория B-204, второй ряд',
+          description: 'Матовый черный кардхолдер с двумя картами. На обратной стороне наклейка с логотипом воркшопа.',
+          contact: '@nazar_pm',
+          returned: false,
+          createdAt: '2026-12-09T11:10:00.000Z'
+        },
+        {
+          id: 'mf-demo-4',
+          type: 'found',
+          title: 'Серый рюкзак с зарядкой MacBook',
+          category: 'Рюкзак',
+          location: 'Кофе-поинт возле лектория',
+          description: 'Оставлен на высоком столе около кофемашины. В переднем кармане блок питания и переходник.',
+          contact: '@abdulla_be',
+          returned: false,
+          createdAt: '2026-12-09T12:05:00.000Z'
+        },
+        {
+          id: 'mf-demo-5',
+          type: 'lost',
+          title: 'iPhone 14 в прозрачном чехле',
+          category: 'Телефон',
+          location: 'Переговорная 3, возле проектора',
+          description: 'Экран заблокирован, на заставке черно-белый геометрический узор. Просьба написать в Telegram.',
+          contact: '+7 777 908 31 12',
+          returned: false,
+          createdAt: '2026-12-09T12:40:00.000Z'
+        },
+        {
+          id: 'mf-demo-6',
+          type: 'found',
+          title: 'Блокнот Moleskine и черная ручка Muji',
+          category: 'Другое',
+          location: 'Главная сцена, первый ряд',
+          description: 'Внутри скетчи интерфейсов и заметки по дизайну. Владелец уже нашелся на стендапе.',
+          contact: '@ali_design',
+          returned: true,
+          createdAt: '2026-12-09T08:45:00.000Z'
+        }
+      ];
+
+      function readRaw() {
+        try {
+          const seeded = localStorage.getItem(SEED_FLAG);
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!seeded && !raw) {
+            const initial = DEMO_ITEMS.map((item) => ({ ...item }));
+            writeRaw(initial);
+            localStorage.setItem(SEED_FLAG, '1');
+            return initial;
+          }
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          return DEMO_ITEMS.map((item) => ({ ...item }));
+        }
+      }
+
+      function writeRaw(items) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+          localStorage.setItem(SEED_FLAG, '1');
+        } catch (err) {
+          // Игнорируем ошибку переполнения хранилища в приватном режиме
+        }
+      }
+
+      return {
+        getAll() {
+          return readRaw();
+        },
+        create(payload) {
+          const items = readRaw();
+          const newItem = {
+            id: 'mf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+            type: payload.type === 'found' ? 'found' : 'lost',
+            title: payload.title.trim(),
+            category: payload.category.trim(),
+            location: payload.location.trim(),
+            description: payload.description.trim(),
+            contact: payload.contact.trim(),
+            returned: false,
+            createdAt: new Date().toISOString()
+          };
+          const next = [newItem, ...items];
+          writeRaw(next);
+          return newItem;
+        },
+        update(id, patch) {
+          const items = readRaw();
+          let updated = null;
+          const next = items.map((item) => {
+            if (item.id === id) {
+              updated = { ...item, ...patch };
+              return updated;
+            }
+            return item;
+          });
+          writeRaw(next);
+          return updated;
+        },
+        remove(id) {
+          const items = readRaw();
+          const index = items.findIndex((item) => item.id === id);
+          if (index === -1) return null;
+          const removed = items[index];
+          const next = items.filter((item) => item.id !== id);
+          writeRaw(next);
+          return { item: removed, index };
+        },
+        restore(item, index) {
+          const items = readRaw();
+          if (items.some((entry) => entry.id === item.id)) return items;
+          const next = [...items];
+          const safeIndex = Math.max(0, Math.min(index, next.length));
+          next.splice(safeIndex, 0, item);
+          writeRaw(next);
+          return next;
+        },
+        resetDemo() {
+          const initial = DEMO_ITEMS.map((item) => ({ ...item }));
+          writeRaw(initial);
+          return initial;
+        }
+      };
+    })();
+
+    // 2. State & Filters
+    const PRESET_CATEGORIES = ['Телефон', 'Ключи', 'Документы', 'Рюкзак', 'Наушники', 'Другое'];
+
+    const state = {
+      items: StorageService.getAll(),
+      type: 'all',
+      category: 'all',
+      query: '',
+      showArchived: true,
+      pendingUndo: null,
+      undoTimerId: null
+    };
+
+    function debounce(fn, delay) {
+      let timer = null;
+      return function (...args) {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn.apply(this, args), delay);
+      };
+    }
+
+    function getAvailableCategories() {
+      const set = new Set(PRESET_CATEGORIES);
+      state.items.forEach((item) => {
+        if (item.category) set.add(item.category);
+      });
+      return ['all', ...Array.from(set)];
+    }
+
+    function getFilteredItems() {
+      const q = state.query.trim().toLowerCase();
+      return state.items.filter((item) => {
+        if (!state.showArchived && item.returned) return false;
+        if (state.type !== 'all' && item.type !== state.type) return false;
+        if (state.category !== 'all' && item.category !== state.category) return false;
+        if (q) {
+          const haystack = [
+            item.title,
+            item.description,
+            item.location,
+            item.category,
+            item.contact
+          ].join(' ').toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    // 3. UI Renderer
+    const dom = {
+      statActive: document.getElementById('stat-active'),
+      statReturned: document.getElementById('stat-returned'),
+      searchInput: document.getElementById('search-input'),
+      clearSearchBtn: document.getElementById('clear-search-btn'),
+      typeFilters: document.getElementById('type-filters'),
+      categoryFilters: document.getElementById('category-filters'),
+      toggleArchivedBtn: document.getElementById('toggle-archived-btn'),
+      feedCount: document.getElementById('feed-count'),
+      feedGrid: document.getElementById('feed-grid'),
+      createModal: document.getElementById('create-modal'),
+      teamModal: document.getElementById('team-modal'),
+      createForm: document.getElementById('create-form'),
+      typeSegmented: document.getElementById('type-segmented'),
+      fieldType: document.getElementById('field-type'),
+      fieldTitle: document.getElementById('field-title'),
+      fieldCategory: document.getElementById('field-category'),
+      fieldLocation: document.getElementById('field-location'),
+      fieldDescription: document.getElementById('field-description'),
+      fieldContact: document.getElementById('field-contact'),
+      quickChips: document.getElementById('quick-chips'),
+      toastContainer: document.getElementById('toast-container')
+    };
+
+    function escapeHTML(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDate(isoString) {
+      const date = new Date(isoString);
+      if (Number.isNaN(date.getTime())) return 'Сегодня';
+      return date.toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function renderStats() {
+      const activeCount = state.items.filter((i) => !i.returned).length;
+      const returnedCount = state.items.length - activeCount;
+      dom.statActive.textContent = String(activeCount);
+      dom.statReturned.textContent = String(returnedCount);
+    }
+
+    function renderFilters() {
+      const allCount = state.items.length;
+      const lostCount = state.items.filter((i) => i.type === 'lost').length;
+      const foundCount = state.items.filter((i) => i.type === 'found').length;
+
+      const tabLabels = {
+        all: `Все (${allCount})`,
+        lost: `Потеряно (${lostCount})`,
+        found: `Найдено (${foundCount})`
+      };
+
+      dom.typeFilters.querySelectorAll('.type-tab').forEach((btn) => {
+        const type = btn.dataset.type;
+        const isActive = state.type === type;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', String(isActive));
+        btn.textContent = tabLabels[type] || type;
+      });
+
+      const categories = getAvailableCategories();
+      if (!categories.includes(state.category)) {
+        state.category = 'all';
+      }
+
+      dom.categoryFilters.innerHTML = categories.map((cat) => {
+        const label = cat === 'all' ? 'Все категории' : escapeHTML(cat);
+        const activeClass = state.category === cat ? 'active' : '';
+        return `<button type="button" class="filter-pill ${activeClass}" data-category="${escapeHTML(cat)}">${label}</button>`;
+      }).join('');
+
+      dom.toggleArchivedBtn.classList.toggle('active', !state.showArchived);
+      dom.toggleArchivedBtn.textContent = state.showArchived
+        ? 'Скрыть возвращенные'
+        : 'Показать возвращенные';
+
+      dom.clearSearchBtn.classList.toggle('visible', state.query.length > 0);
+    }
+
+    function renderCard(item) {
+      const safeId = escapeHTML(item.id);
+      const isLost = item.type === 'lost';
+      const badgeClass = isLost ? 'badge-lost' : 'badge-found';
+      const badgeText = isLost ? 'ПОТЕРЯНО' : 'НАЙДЕНО';
+      const returnedBadge = item.returned ? '<span class="badge badge-returned">ВОЗВРАЩЕНО</span>' : '';
+      const statusLabel = item.returned ? 'Вернуть в активные' : 'Отметить как возвращено';
+      const cardClass = item.returned ? 'card is-returned' : 'card';
+
+      return `
+        <article class="${cardClass}" data-id="${safeId}">
+          <div>
+            <div class="card-top">
+              <div class="badge-group">
+                <span class="badge ${badgeClass}">${badgeText}</span>
+                ${returnedBadge}
+              </div>
+              <span class="category-tag">${escapeHTML(item.category)}</span>
+            </div>
+
+            <div class="card-body" style="margin-top: 12px;">
+              <h3 class="card-title">${escapeHTML(item.title)}</h3>
+              <div class="card-location">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"></path>
+                  <circle cx="12" cy="11" r="2"></circle>
+                </svg>
+                <span>${escapeHTML(item.location)}</span>
+              </div>
+              <p class="card-desc">${escapeHTML(item.description)}</p>
+            </div>
+          </div>
+
+          <div class="card-footer">
+            <div class="card-contact-row">
+              <button
+                type="button"
+                class="contact-btn"
+                data-action="copy-contact"
+                data-contact="${escapeHTML(item.contact)}"
+                title="Нажмите, чтобы скопировать контакт"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span>${escapeHTML(item.contact)}</span>
+              </button>
+              <span class="card-date">${escapeHTML(formatDate(item.createdAt))}</span>
+            </div>
+
+            <div class="card-actions">
+              <button type="button" class="btn-ghost btn-sm btn-status" data-action="toggle-return" data-id="${safeId}">
+                ${statusLabel}
+              </button>
+              <button type="button" class="btn-ghost btn-sm" data-action="delete" data-id="${safeId}">
+                Удалить
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderFeed() {
+      const visible = getFilteredItems();
+      dom.feedCount.textContent = `Показано: ${visible.length} из ${state.items.length}`;
+
+      if (visible.length === 0) {
+        const hasFilters = state.type !== 'all' || state.category !== 'all' || state.query.trim() !== '' || !state.showArchived;
+        dom.feedGrid.innerHTML = hasFilters
+          ? `
+            <div class="empty-state">
+              <h3>Ничего не найдено</h3>
+              <p>По текущим фильтрам объявлений нет. Попробуйте очистить поиск или сбросить ограничения.</p>
+              <button type="button" class="btn-primary" data-action="reset-filters">Сбросить фильтры</button>
+            </div>
+          `
+          : `
+            <div class="empty-state">
+              <h3>Лента пока пуста</h3>
+              <p>Добавьте новое объявление о потере или находке, либо загрузите демо-набор для проверки.</p>
+              <button type="button" class="btn-primary" data-action="reset-demo">Загрузить демо-данные</button>
+            </div>
+          `;
+        return;
+      }
+
+      dom.feedGrid.innerHTML = visible.map(renderCard).join('');
+    }
+
+    function renderAll() {
+      renderStats();
+      renderFilters();
+      renderFeed();
+    }
+
+    function clearToast() {
+      if (state.undoTimerId) {
+        clearTimeout(state.undoTimerId);
+        state.undoTimerId = null;
+      }
+      dom.toastContainer.innerHTML = '';
+    }
+
+    function showToast(message, options = {}) {
+      clearToast();
+      const hasUndo = Boolean(options.undo);
+      const duration = options.duration || (hasUndo ? 5000 : 2400);
+
+      dom.toastContainer.innerHTML = `
+        <div class="toast" role="status">
+          <div class="toast-row">
+            <span class="toast-msg">${escapeHTML(message)}</span>
+            ${hasUndo ? '<button type="button" class="toast-undo-btn" data-action="undo-delete">Отменить</button>' : ''}
+          </div>
+          ${hasUndo ? '<div class="toast-progress"><div class="toast-progress-bar"></div></div>' : ''}
+        </div>
+      `;
+
+      state.undoTimerId = setTimeout(() => {
+        state.pendingUndo = null;
+        clearToast();
+      }, duration);
+    }
+
+    // 4. Event Handlers
+    function openModal(modalEl) {
+      closeAllModals();
+      modalEl.classList.add('open');
+      const firstInput = modalEl.querySelector('input:not([type="hidden"]), textarea, button.btn-primary');
+      if (firstInput) firstInput.focus();
+    }
+
+    function closeAllModals() {
+      document.querySelectorAll('.modal-backdrop.open').forEach((modal) => {
+        modal.classList.remove('open');
+      });
+    }
+
+    function clearFormErrors() {
+      dom.createForm.querySelectorAll('.field-error').forEach((el) => {
+        el.textContent = '';
+        el.classList.remove('visible');
+      });
+    }
+
+    function setFieldError(fieldName, message) {
+      const errorEl = dom.createForm.querySelector(`[data-error-for="${fieldName}"]`);
+      if (errorEl) {
+        errorEl.textContent = message;
+        errorEl.classList.add('visible');
+      }
+    }
+
+    function syncQuickChips() {
+      const val = dom.fieldCategory.value.trim();
+      dom.quickChips.querySelectorAll('.chip-btn').forEach((chip) => {
+        chip.classList.toggle('active', chip.dataset.chip === val);
+      });
+    }
+
+    function resetCreateForm() {
+      dom.createForm.reset();
+      dom.fieldType.value = 'lost';
+      dom.typeSegmented.querySelectorAll('.segmented-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.formType === 'lost');
+      });
+      syncQuickChips();
+      clearFormErrors();
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (err) {
+          // Fallback ниже
+        }
+      }
+      try {
+        const helper = document.createElement('textarea');
+        helper.value = text;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.left = '-9999px';
+        document.body.appendChild(helper);
+        helper.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(helper);
+        return ok;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    // Делегирование событий на списке карточек
+    dom.feedGrid.addEventListener('click', async (event) => {
+      const actionEl = event.target.closest('[data-action]');
+      if (!actionEl) return;
+
+      const action = actionEl.dataset.action;
+      const id = actionEl.dataset.id;
+
+      if (action === 'copy-contact') {
+        const contact = actionEl.dataset.contact || '';
+        const copied = await copyText(contact);
+        showToast(copied ? `Контакт скопирован: ${contact}` : `Контакт: ${contact}`);
+        return;
+      }
+
+      if (action === 'toggle-return' && id) {
+        const target = state.items.find((item) => item.id === id);
+        if (!target) return;
+        const nextReturned = !target.returned;
+        // Optimistic UI: обновляем сразу в памяти и хранилище
+        state.items = state.items.map((item) =>
+          item.id === id ? { ...item, returned: nextReturned } : item
+        );
+        StorageService.update(id, { returned: nextReturned });
+        renderAll();
+        showToast(nextReturned ? 'Отмечено как возвращено' : 'Объявление снова активно');
+        return;
+      }
+
+      if (action === 'delete' && id) {
+        const index = state.items.findIndex((item) => item.id === id);
+        if (index === -1) return;
+        const removedItem = state.items[index];
+
+        // Optimistic UI: мгновенно удаляем и сохраняем точку отката на 5 сек
+        state.items = state.items.filter((item) => item.id !== id);
+        StorageService.remove(id);
+        state.pendingUndo = { item: removedItem, index };
+        renderAll();
+        showToast(`Удалено: «${removedItem.title}»`, { undo: true, duration: 5000 });
+        return;
+      }
+
+      if (action === 'reset-filters') {
+        state.type = 'all';
+        state.category = 'all';
+        state.query = '';
+        state.showArchived = true;
+        dom.searchInput.value = '';
+        renderAll();
+        return;
+      }
+
+      if (action === 'reset-demo') {
+        state.items = StorageService.resetDemo();
+        state.type = 'all';
+        state.category = 'all';
+        state.query = '';
+        state.showArchived = true;
+        dom.searchInput.value = '';
+        renderAll();
+        showToast('Демо-объявления загружены');
+      }
+    });
+
+    // Undo из Toast-уведомления
+    dom.toastContainer.addEventListener('click', (event) => {
+      const undoBtn = event.target.closest('[data-action="undo-delete"]');
+      if (!undoBtn || !state.pendingUndo) return;
+
+      const { item, index } = state.pendingUndo;
+      state.pendingUndo = null;
+      state.items = StorageService.restore(item, index);
+      clearToast();
+      renderAll();
+      showToast('Удаление отменено');
+    });
+
+    // Debounced поиск (150 мс)
+    const handleDebouncedSearch = debounce((value) => {
+      state.query = value;
+      renderFilters();
+      renderFeed();
+    }, 150);
+
+    dom.searchInput.addEventListener('input', (event) => {
+      const val = event.target.value;
+      dom.clearSearchBtn.classList.toggle('visible', val.length > 0);
+      handleDebouncedSearch(val);
+    });
+
+    dom.clearSearchBtn.addEventListener('click', () => {
+      dom.searchInput.value = '';
+      state.query = '';
+      renderFilters();
+      renderFeed();
+      dom.searchInput.focus();
+    });
+
+    // Фильтры по типу и категориям
+    dom.typeFilters.addEventListener('click', (event) => {
+      const btn = event.target.closest('.type-tab');
+      if (!btn) return;
+      state.type = btn.dataset.type || 'all';
+      renderFilters();
+      renderFeed();
+    });
+
+    dom.categoryFilters.addEventListener('click', (event) => {
+      const btn = event.target.closest('.filter-pill');
+      if (!btn) return;
+      state.category = btn.dataset.category || 'all';
+      renderFilters();
+      renderFeed();
+    });
+
+    dom.toggleArchivedBtn.addEventListener('click', () => {
+      state.showArchived = !state.showArchived;
+      renderFilters();
+      renderFeed();
+    });
+
+    // Модальные окна и кнопки шапки/футера
+    document.getElementById('open-create-btn').addEventListener('click', () => {
+      resetCreateForm();
+      openModal(dom.createModal);
+    });
+
+    document.getElementById('open-team-btn').addEventListener('click', () => {
+      openModal(dom.teamModal);
+    });
+
+    document.getElementById('footer-team-btn').addEventListener('click', () => {
+      openModal(dom.teamModal);
+    });
+
+    document.getElementById('reset-demo-btn').addEventListener('click', () => {
+      state.pendingUndo = null;
+      state.items = StorageService.resetDemo();
+      state.type = 'all';
+      state.category = 'all';
+      state.query = '';
+      state.showArchived = true;
+      dom.searchInput.value = '';
+      renderAll();
+      showToast('Демо-данные восстановлены');
+    });
+
+    document.addEventListener('click', (event) => {
+      const closeBtn = event.target.closest('[data-close-modal]');
+      if (closeBtn) {
+        const targetId = closeBtn.dataset.closeModal;
+        const modal = document.getElementById(targetId);
+        if (modal) modal.classList.remove('open');
+        return;
+      }
+
+      if (event.target.classList.contains('modal-backdrop')) {
+        event.target.classList.remove('open');
+      }
+    });
+
+    // Переключатель типа и Quick Chips в форме создания
+    dom.typeSegmented.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-form-type]');
+      if (!btn) return;
+      const type = btn.dataset.formType;
+      dom.fieldType.value = type;
+      dom.typeSegmented.querySelectorAll('.segmented-btn').forEach((el) => {
+        el.classList.toggle('active', el.dataset.formType === type);
+      });
+    });
+
+    dom.quickChips.addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-chip]');
+      if (!chip) return;
+      dom.fieldCategory.value = chip.dataset.chip;
+      syncQuickChips();
+      setFieldError('category', '');
+      const err = dom.createForm.querySelector('[data-error-for="category"]');
+      if (err) err.classList.remove('visible');
+    });
+
+    dom.fieldCategory.addEventListener('input', syncQuickChips);
+
+    // Валидация и Optimistic UI при отправке формы
+    dom.createForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      clearFormErrors();
+
+      const payload = {
+        type: dom.fieldType.value,
+        title: dom.fieldTitle.value.trim(),
+        category: dom.fieldCategory.value.trim(),
+        location: dom.fieldLocation.value.trim(),
+        description: dom.fieldDescription.value.trim(),
+        contact: dom.fieldContact.value.trim()
+      };
+
+      let hasError = false;
+      if (!payload.title) {
+        setFieldError('title', 'Укажите название предмета.');
+        hasError = true;
+      }
+      if (!payload.category) {
+        setFieldError('category', 'Выберите быстрый тег или введите категорию.');
+        hasError = true;
+      }
+      if (!payload.location) {
+        setFieldError('location', 'Укажите место потери или находки.');
+        hasError = true;
+      }
+      if (!payload.description) {
+        setFieldError('description', 'Добавьте краткое описание или приметы.');
+        hasError = true;
+      }
+      if (!payload.contact) {
+        setFieldError('contact', 'Укажите телефон или Telegram для связи.');
+        hasError = true;
+      }
+
+      if (hasError) return;
+
+      const created = StorageService.create(payload);
+      state.items = [created, ...state.items];
+      state.type = 'all';
+      state.category = 'all';
+      closeAllModals();
+      renderAll();
+      showToast('Объявление опубликовано');
+    });
+
+    // Горячие клавиши: "/" — фокус на поиск, "Esc" — закрытие модального окна
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        closeAllModals();
+        return;
+      }
+
+      if (event.key === '/') {
+        const active = document.activeElement;
+        const isTyping = active && (
+          active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.tagName === 'SELECT' ||
+          active.isContentEditable
+        );
+        const modalOpen = Boolean(document.querySelector('.modal-backdrop.open'));
+        if (!isTyping && !modalOpen) {
+          event.preventDefault();
+          dom.searchInput.focus();
+          dom.searchInput.select();
+        }
+      }
+    });
+
+    // Первый рендер
+    renderAll();
+  </script>
+</body>
+</html>

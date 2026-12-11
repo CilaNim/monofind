@@ -905,6 +905,7 @@
           <span>Активных: <strong id="stat-active">0</strong></span>
           <span>Возвращено: <strong id="stat-returned">0</strong></span>
         </div>
+        <button type="button" id="open-admin-btn" class="btn-ghost">Админка</button>
         <button type="button" id="open-team-btn" class="btn-ghost">Команда / Спринт</button>
         <button type="button" id="open-create-btn" class="btn-primary">+ Добавить объявление</button>
       </div>
@@ -1136,6 +1137,68 @@
     </div>
   </div>
 
+  <!-- Modal: Admin / Creator Panel -->
+  <div id="admin-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+    <div class="modal-dialog modal-dialog-wide">
+      <div class="modal-header">
+        <h2 id="admin-modal-title" class="modal-title">Панель создателя и админки</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="admin-modal" aria-label="Закрыть панель">Закрыть</button>
+      </div>
+
+      <div class="sprint-block">
+        <h4>Ваш ID устройства (для выдачи прав)</h4>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <code id="my-token-display" style="font-family: var(--font-mono); font-size: 12px; padding: 6px 10px; border: 1px solid var(--border); background: var(--surface);"></code>
+          <button type="button" id="copy-my-token-btn" class="btn-ghost btn-sm">Скопировать ID</button>
+          <span id="my-role-badge" class="badge badge-found">Пользователь</span>
+        </div>
+      </div>
+
+      <div id="creator-login-block" class="sprint-block">
+        <h4>Вход для создателя</h4>
+        <form id="creator-login-form" style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <input type="password" id="creator-pin-input" class="field-control" style="flex: 1 1 220px;" placeholder="Ключ создателя (по умолчанию: monofind-creator-2026)">
+          <button type="submit" class="btn-primary btn-sm">Войти как создатель</button>
+        </form>
+      </div>
+
+      <div id="creator-controls-block" style="display: none;">
+        <div class="sprint-block">
+          <h4>Выдать админку пользователю</h4>
+          <form id="grant-admin-form" class="form-grid" style="gap: 10px;">
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+              <input type="text" id="admin-target-token" class="field-control" placeholder="ID пользователя (auth-...)">
+              <input type="text" id="admin-target-name" class="field-control" placeholder="Имя (например: Байбол)">
+            </div>
+            <div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px;">
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input type="checkbox" id="perm-delete" checked> Удалять чужие объявления
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input type="checkbox" id="perm-edit"> Редактировать чужие объявления
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input type="checkbox" id="perm-status" checked> Менять статус возврата
+              </label>
+            </div>
+            <div>
+              <button type="submit" class="btn-primary btn-sm">Выдать админку</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="sprint-block">
+          <h4>Активные админы</h4>
+          <div id="admins-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" data-close-modal="admin-modal">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script>
@@ -1145,8 +1208,10 @@
       const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZidGthb2NkdnRqanppdHRwcnJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5Njk0MDUsImV4cCI6MjExMjU0NTQwNX0.w8FbSdy9bUIMpZShbWSosnoUx2PDPy_qQlUmPtfD4AA';
       const REST_URL = `${SUPABASE_URL}/rest/v1/items`;
       const COMMENTS_REST_URL = `${SUPABASE_URL}/rest/v1/comments`;
+      const ADMINS_REST_URL = `${SUPABASE_URL}/rest/v1/admins`;
       const STORAGE_KEY = 'monofind_items_v1';
       const COMMENTS_STORAGE_KEY = 'monofind_comments_v1';
+      const ADMINS_STORAGE_KEY = 'monofind_admins_v1';
       const AUTHOR_TOKEN_KEY = 'monofind_author_token_v1';
       const SEED_FLAG = 'monofind_seeded_v1';
 
@@ -1435,6 +1500,49 @@
             body: JSON.stringify(comment)
           }).catch(() => {});
           return comment;
+        },
+        getCachedAdmins() {
+          try {
+            const raw = localStorage.getItem(ADMINS_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (err) {
+            return [];
+          }
+        },
+        async fetchAdmins() {
+          try {
+            const res = await fetch(`${ADMINS_REST_URL}?select=*&order=created_at.asc`, {
+              headers: apiHeaders()
+            });
+            if (!res.ok) return null;
+            const rows = await res.json();
+            if (!Array.isArray(rows)) return null;
+            localStorage.setItem(ADMINS_STORAGE_KEY, JSON.stringify(rows));
+            return rows;
+          } catch (err) {
+            return null;
+          }
+        },
+        upsertAdmin(record) {
+          const cached = this.getCachedAdmins().filter((a) => a.token !== record.token);
+          const next = [...cached, { ...record, created_at: record.created_at || new Date().toISOString() }];
+          localStorage.setItem(ADMINS_STORAGE_KEY, JSON.stringify(next));
+          fetch(ADMINS_REST_URL, {
+            method: 'POST',
+            headers: apiHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+            body: JSON.stringify(record)
+          }).catch(() => {});
+          return next;
+        },
+        revokeAdmin(token) {
+          const next = this.getCachedAdmins().filter((a) => a.token !== token);
+          localStorage.setItem(ADMINS_STORAGE_KEY, JSON.stringify(next));
+          fetch(`${ADMINS_REST_URL}?token=eq.${encodeURIComponent(token)}`, {
+            method: 'DELETE',
+            headers: apiHeaders()
+          }).catch(() => {});
+          return next;
         }
       };
     })();
@@ -1445,6 +1553,7 @@
     const state = {
       items: StorageService.getAll(),
       comments: StorageService.getCachedComments(),
+      admins: StorageService.getCachedAdmins(),
       type: 'all',
       category: 'all',
       query: '',
@@ -1505,6 +1614,21 @@
       createModal: document.getElementById('create-modal'),
       createModalTitle: document.getElementById('create-modal-title'),
       teamModal: document.getElementById('team-modal'),
+      adminModal: document.getElementById('admin-modal'),
+      myTokenDisplay: document.getElementById('my-token-display'),
+      copyMyTokenBtn: document.getElementById('copy-my-token-btn'),
+      myRoleBadge: document.getElementById('my-role-badge'),
+      creatorLoginBlock: document.getElementById('creator-login-block'),
+      creatorLoginForm: document.getElementById('creator-login-form'),
+      creatorPinInput: document.getElementById('creator-pin-input'),
+      creatorControlsBlock: document.getElementById('creator-controls-block'),
+      grantAdminForm: document.getElementById('grant-admin-form'),
+      adminTargetToken: document.getElementById('admin-target-token'),
+      adminTargetName: document.getElementById('admin-target-name'),
+      permDelete: document.getElementById('perm-delete'),
+      permEdit: document.getElementById('perm-edit'),
+      permStatus: document.getElementById('perm-status'),
+      adminsList: document.getElementById('admins-list'),
       commentsModal: document.getElementById('comments-modal'),
       commentsItemTitle: document.getElementById('comments-item-title'),
       commentsList: document.getElementById('comments-list'),
@@ -1588,8 +1712,34 @@
       dom.clearSearchBtn.classList.toggle('visible', state.query.length > 0);
     }
 
+    const CREATOR_PIN = 'monofind-creator-2026';
+
+    function getMyAdminRecord() {
+      const myToken = StorageService.getAuthorToken();
+      return state.admins.find((a) => a.token === myToken) || null;
+    }
+
     function isOwner(item) {
       return Boolean(item.authorToken && item.authorToken === StorageService.getAuthorToken());
+    }
+
+    function canEdit(item) {
+      if (isOwner(item)) return true;
+      const adm = getMyAdminRecord();
+      return Boolean(adm && (adm.role === 'creator' || adm.can_edit));
+    }
+
+    function canDelete(item) {
+      if (isOwner(item)) return true;
+      const adm = getMyAdminRecord();
+      return Boolean(adm && (adm.role === 'creator' || adm.can_delete));
+    }
+
+    function canToggleStatus(item) {
+      if (isOwner(item)) return true;
+      const adm = getMyAdminRecord();
+      if (!adm) return true; // Обычные пользователи могут отмечать возврат как раньше
+      return Boolean(adm.role === 'creator' || adm.can_toggle_status);
     }
 
     function renderCard(item) {
@@ -1601,10 +1751,13 @@
       const statusLabel = item.returned ? 'Вернуть в активные' : 'Отметить как возвращено';
       const cardClass = item.returned ? 'card is-returned' : 'card';
       const commentsCount = state.comments.filter((c) => c.item_id === item.id).length;
-      const ownerActions = isOwner(item)
-        ? `<button type="button" class="btn-ghost btn-sm" data-action="edit" data-id="${safeId}">Редактировать</button>
-           <button type="button" class="btn-ghost btn-sm" data-action="delete" data-id="${safeId}">Удалить</button>`
+      const editBtn = canEdit(item)
+        ? `<button type="button" class="btn-ghost btn-sm" data-action="edit" data-id="${safeId}">Редактировать</button>`
         : '';
+      const deleteBtn = canDelete(item)
+        ? `<button type="button" class="btn-ghost btn-sm" data-action="delete" data-id="${safeId}">Удалить</button>`
+        : '';
+      const ownerActions = `${editBtn}${deleteBtn}`;
 
       return `
         <article class="${cardClass}" data-id="${safeId}">
@@ -1706,6 +1859,52 @@
             <div style="font-size: 13px; overflow-wrap: anywhere;">${escapeHTML(c.text)}</div>
           </div>
         `).join('');
+      }
+    }
+
+    function renderAdminModal() {
+      const myToken = StorageService.getAuthorToken();
+      dom.myTokenDisplay.textContent = myToken;
+      const adm = getMyAdminRecord();
+      if (adm && adm.role === 'creator') {
+        dom.myRoleBadge.textContent = 'Создатель';
+        dom.myRoleBadge.className = 'badge badge-lost';
+        dom.creatorLoginBlock.style.display = 'none';
+        dom.creatorControlsBlock.style.display = 'block';
+      } else if (adm) {
+        dom.myRoleBadge.textContent = `Админ (${adm.name})`;
+        dom.myRoleBadge.className = 'badge badge-lost';
+        dom.creatorLoginBlock.style.display = 'block';
+        dom.creatorControlsBlock.style.display = 'none';
+      } else {
+        dom.myRoleBadge.textContent = 'Пользователь';
+        dom.myRoleBadge.className = 'badge badge-found';
+        dom.creatorLoginBlock.style.display = 'block';
+        dom.creatorControlsBlock.style.display = 'none';
+      }
+
+      if (state.admins.length === 0) {
+        dom.adminsList.innerHTML = '<div style="font-size: 13px; color: var(--muted);">Назначенных админов пока нет.</div>';
+      } else {
+        dom.adminsList.innerHTML = state.admins.map((a) => {
+          const perms = [];
+          if (a.can_delete) perms.push('удаление');
+          if (a.can_edit) perms.push('редактирование');
+          if (a.can_toggle_status) perms.push('статус');
+          const roleLbl = a.role === 'creator' ? 'Создатель' : 'Админ';
+          const revokeBtn = a.token !== myToken
+            ? `<button type="button" class="btn-ghost btn-sm" data-revoke-token="${escapeHTML(a.token)}">Отозвать</button>`
+            : '';
+          return `
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); background: var(--surface); flex-wrap: wrap;">
+              <div style="font-size: 13px;">
+                <strong>${escapeHTML(a.name)}</strong> (${roleLbl}) · <code style="font-family: var(--font-mono); font-size: 11px;">${escapeHTML(a.token)}</code>
+                <div style="font-size: 12px; color: var(--muted);">Права: ${escapeHTML(perms.join(', ') || 'нет')}</div>
+              </div>
+              ${revokeBtn}
+            </div>
+          `;
+        }).join('');
       }
     }
 
@@ -1877,7 +2076,7 @@
 
       if (action === 'edit' && id) {
         const target = state.items.find((item) => item.id === id);
-        if (!target || !isOwner(target)) return;
+        if (!target || !canEdit(target)) return;
         openEditModal(target);
         return;
       }
@@ -1886,7 +2085,7 @@
         const index = state.items.findIndex((item) => item.id === id);
         if (index === -1) return;
         const removedItem = state.items[index];
-        if (!isOwner(removedItem)) return;
+        if (!canDelete(removedItem)) return;
 
         // Optimistic UI: мгновенно удаляем и сохраняем точку отката на 5 сек
         state.items = state.items.filter((item) => item.id !== id);
@@ -1984,6 +2183,73 @@
 
     document.getElementById('open-team-btn').addEventListener('click', () => {
       openModal(dom.teamModal);
+    });
+
+    document.getElementById('open-admin-btn').addEventListener('click', () => {
+      renderAdminModal();
+      openModal(dom.adminModal);
+    });
+
+    dom.copyMyTokenBtn.addEventListener('click', async () => {
+      const token = StorageService.getAuthorToken();
+      await copyText(token);
+      showToast('Ваш ID скопирован');
+    });
+
+    dom.creatorLoginForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const pin = dom.creatorPinInput.value.trim();
+      if (pin !== CREATOR_PIN) {
+        showToast('Неверный ключ создателя');
+        return;
+      }
+      const myToken = StorageService.getAuthorToken();
+      state.admins = StorageService.upsertAdmin({
+        token: myToken,
+        name: 'Создатель',
+        role: 'creator',
+        can_delete: true,
+        can_edit: true,
+        can_toggle_status: true
+      });
+      dom.creatorPinInput.value = '';
+      renderAdminModal();
+      renderFeed();
+      showToast('Вы вошли как создатель');
+    });
+
+    dom.grantAdminForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const token = dom.adminTargetToken.value.trim();
+      const name = dom.adminTargetName.value.trim();
+      if (!token || !name) {
+        showToast('Укажите ID пользователя и имя');
+        return;
+      }
+      state.admins = StorageService.upsertAdmin({
+        token,
+        name,
+        role: 'admin',
+        can_delete: dom.permDelete.checked,
+        can_edit: dom.permEdit.checked,
+        can_toggle_status: dom.permStatus.checked
+      });
+      dom.grantAdminForm.reset();
+      dom.permDelete.checked = true;
+      dom.permStatus.checked = true;
+      renderAdminModal();
+      renderFeed();
+      showToast(`Админка выдана: ${name}`);
+    });
+
+    dom.adminsList.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-revoke-token]');
+      if (!btn) return;
+      const token = btn.dataset.revokeToken;
+      state.admins = StorageService.revokeAdmin(token);
+      renderAdminModal();
+      renderFeed();
+      showToast('Права админа отозваны');
     });
 
     document.getElementById('footer-team-btn').addEventListener('click', () => {
@@ -2164,6 +2430,12 @@
       if (Array.isArray(remoteComments)) {
         state.comments = remoteComments;
         renderFeed();
+      }
+    });
+    StorageService.fetchAdmins().then((remoteAdmins) => {
+      if (Array.isArray(remoteAdmins)) {
+        state.admins = remoteAdmins;
+        renderAll();
       }
     });
   </script>

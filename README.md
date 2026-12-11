@@ -16,7 +16,8 @@
 
 - HTML5, CSS3 (строгая черно-белая палитра без внешних UI-библиотек)
 - Vanilla JavaScript (ES6+): Optimistic UI, Event Delegation, Debounced Search, XSS escaping
-- `localStorage` с выделенным слоем `StorageService`
+- PostgreSQL (Supabase REST API) + локальный кэш `localStorage` в слое `StorageService`
+- **Админка БД (Supabase Table Editor):** https://supabase.com/dashboard/project/fbtkaocdvtjjzittprre/editor/17656?schema=public
 
 ## Команда и правила спринта (Workshop 2)
 

@@ -1112,12 +1112,50 @@
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script>
-    // 1. Data & Storage Service (Backend-ready)
-    // Абдулла (Backend): чтобы перейти с localStorage на серверное API,
-    // достаточно заменить тело методов getAll/create/update/remove/restore на fetch('/api/items').
+    // 1. Data & Storage Service (Backend-ready: Supabase PostgreSQL + localStorage cache)
     const StorageService = (() => {
+      const SUPABASE_URL = 'https://fbtkaocdvtjjzittprre.supabase.co';
+      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZidGthb2NkdnRqanppdHRwcnJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5Njk0MDUsImV4cCI6MjExMjU0NTQwNX0.w8FbSdy9bUIMpZShbWSosnoUx2PDPy_qQlUmPtfD4AA';
+      const REST_URL = `${SUPABASE_URL}/rest/v1/items`;
       const STORAGE_KEY = 'monofind_items_v1';
       const SEED_FLAG = 'monofind_seeded_v1';
+
+      function apiHeaders(extra = {}) {
+        return {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          ...extra
+        };
+      }
+
+      function fromRow(row) {
+        return {
+          id: row.id,
+          type: row.type === 'found' ? 'found' : 'lost',
+          title: row.title,
+          category: row.category,
+          location: row.location,
+          description: row.description,
+          contact: row.contact,
+          returned: Boolean(row.returned),
+          createdAt: row.created_at || row.createdAt || new Date().toISOString()
+        };
+      }
+
+      function toRow(item) {
+        return {
+          id: item.id,
+          type: item.type === 'found' ? 'found' : 'lost',
+          title: item.title,
+          category: item.category,
+          location: item.location,
+          description: item.description,
+          contact: item.contact,
+          returned: Boolean(item.returned),
+          created_at: item.createdAt
+        };
+      }
 
       const DEMO_ITEMS = [
         {
@@ -1219,6 +1257,21 @@
         getAll() {
           return readRaw();
         },
+        async fetchAll() {
+          try {
+            const res = await fetch(`${REST_URL}?select=*&order=created_at.desc`, {
+              headers: apiHeaders()
+            });
+            if (!res.ok) return null;
+            const rows = await res.json();
+            if (!Array.isArray(rows)) return null;
+            const items = rows.map(fromRow);
+            writeRaw(items);
+            return items;
+          } catch (err) {
+            return null;
+          }
+        },
         create(payload) {
           const items = readRaw();
           const newItem = {
@@ -1234,6 +1287,11 @@
           };
           const next = [newItem, ...items];
           writeRaw(next);
+          fetch(REST_URL, {
+            method: 'POST',
+            headers: apiHeaders({ 'Prefer': 'return=minimal' }),
+            body: JSON.stringify(toRow(newItem))
+          }).catch(() => {});
           return newItem;
         },
         update(id, patch) {
@@ -1247,6 +1305,11 @@
             return item;
           });
           writeRaw(next);
+          fetch(`${REST_URL}?id=eq.${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            headers: apiHeaders({ 'Prefer': 'return=minimal' }),
+            body: JSON.stringify(patch)
+          }).catch(() => {});
           return updated;
         },
         remove(id) {
@@ -1256,6 +1319,10 @@
           const removed = items[index];
           const next = items.filter((item) => item.id !== id);
           writeRaw(next);
+          fetch(`${REST_URL}?id=eq.${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: apiHeaders()
+          }).catch(() => {});
           return { item: removed, index };
         },
         restore(item, index) {
@@ -1265,6 +1332,11 @@
           const safeIndex = Math.max(0, Math.min(index, next.length));
           next.splice(safeIndex, 0, item);
           writeRaw(next);
+          fetch(REST_URL, {
+            method: 'POST',
+            headers: apiHeaders({ 'Prefer': 'return=minimal' }),
+            body: JSON.stringify(toRow(item))
+          }).catch(() => {});
           return next;
         },
         resetDemo() {
@@ -1867,8 +1939,14 @@
       }
     });
 
-    // Первый рендер
+    // Первый рендер и синхронизация с PostgreSQL (Supabase)
     renderAll();
+    StorageService.fetchAll().then((remoteItems) => {
+      if (Array.isArray(remoteItems)) {
+        state.items = remoteItems;
+        renderAll();
+      }
+    });
   </script>
 </body>
 </html>

@@ -1109,6 +1109,33 @@
     </div>
   </div>
 
+  <!-- Modal: Comments -->
+  <div id="comments-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="comments-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="comments-modal-title" class="modal-title">Комментарии</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-modal="comments-modal" aria-label="Закрыть комментарии">Закрыть</button>
+      </div>
+      <div id="comments-item-title" style="font-size: 13px; color: var(--muted); margin-bottom: 12px; font-family: var(--font-mono);"></div>
+      <div id="comments-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 260px; overflow-y: auto; margin-bottom: 14px; padding-right: 4px;"></div>
+      <form id="comment-form" class="form-grid" novalidate>
+        <div class="field-group">
+          <label for="comment-author" class="field-label">Ваше имя *</label>
+          <input type="text" id="comment-author" class="field-control" maxlength="50" placeholder="Например: Али">
+          <div class="field-error" data-error-for="comment-author"></div>
+        </div>
+        <div class="field-group">
+          <label for="comment-text" class="field-label">Комментарий *</label>
+          <textarea id="comment-text" class="field-control" style="min-height: 64px;" maxlength="300" placeholder="Напишите, где видели вещь или как забрать"></textarea>
+          <div class="field-error" data-error-for="comment-text"></div>
+        </div>
+        <div class="modal-footer" style="margin-top: 0;">
+          <button type="submit" class="btn-primary">Отправить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script>
@@ -1117,8 +1144,26 @@
       const SUPABASE_URL = 'https://fbtkaocdvtjjzittprre.supabase.co';
       const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZidGthb2NkdnRqanppdHRwcnJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5Njk0MDUsImV4cCI6MjExMjU0NTQwNX0.w8FbSdy9bUIMpZShbWSosnoUx2PDPy_qQlUmPtfD4AA';
       const REST_URL = `${SUPABASE_URL}/rest/v1/items`;
+      const COMMENTS_REST_URL = `${SUPABASE_URL}/rest/v1/comments`;
       const STORAGE_KEY = 'monofind_items_v1';
+      const COMMENTS_STORAGE_KEY = 'monofind_comments_v1';
+      const AUTHOR_TOKEN_KEY = 'monofind_author_token_v1';
       const SEED_FLAG = 'monofind_seeded_v1';
+
+      function getAuthorToken() {
+        try {
+          let token = localStorage.getItem(AUTHOR_TOKEN_KEY);
+          if (!token) {
+            token = 'auth-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+            localStorage.setItem(AUTHOR_TOKEN_KEY, token);
+          }
+          return token;
+        } catch (err) {
+          return 'auth-session';
+        }
+      }
+
+      const MY_AUTHOR_TOKEN = getAuthorToken();
 
       function apiHeaders(extra = {}) {
         return {
@@ -1139,6 +1184,7 @@
           description: row.description,
           contact: row.contact,
           returned: Boolean(row.returned),
+          authorToken: row.author_token || row.authorToken || null,
           createdAt: row.created_at || row.createdAt || new Date().toISOString()
         };
       }
@@ -1153,6 +1199,7 @@
           description: item.description,
           contact: item.contact,
           returned: Boolean(item.returned),
+          author_token: item.authorToken || null,
           created_at: item.createdAt
         };
       }
@@ -1254,6 +1301,9 @@
       }
 
       return {
+        getAuthorToken() {
+          return MY_AUTHOR_TOKEN;
+        },
         getAll() {
           return readRaw();
         },
@@ -1283,6 +1333,7 @@
             description: payload.description.trim(),
             contact: payload.contact.trim(),
             returned: false,
+            authorToken: MY_AUTHOR_TOKEN,
             createdAt: new Date().toISOString()
           };
           const next = [newItem, ...items];
@@ -1343,6 +1394,47 @@
           const initial = DEMO_ITEMS.map((item) => ({ ...item }));
           writeRaw(initial);
           return initial;
+        },
+        getCachedComments() {
+          try {
+            const raw = localStorage.getItem(COMMENTS_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (err) {
+            return [];
+          }
+        },
+        async fetchComments() {
+          try {
+            const res = await fetch(`${COMMENTS_REST_URL}?select=*&order=created_at.asc`, {
+              headers: apiHeaders()
+            });
+            if (!res.ok) return null;
+            const rows = await res.json();
+            if (!Array.isArray(rows)) return null;
+            localStorage.setItem(COMMENTS_STORAGE_KEY, JSON.stringify(rows));
+            return rows;
+          } catch (err) {
+            return null;
+          }
+        },
+        createComment(itemId, authorName, text) {
+          const comment = {
+            id: 'cmt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+            item_id: itemId,
+            author_name: authorName.trim(),
+            author_token: MY_AUTHOR_TOKEN,
+            text: text.trim(),
+            created_at: new Date().toISOString()
+          };
+          const cached = this.getCachedComments();
+          localStorage.setItem(COMMENTS_STORAGE_KEY, JSON.stringify([...cached, comment]));
+          fetch(COMMENTS_REST_URL, {
+            method: 'POST',
+            headers: apiHeaders({ 'Prefer': 'return=minimal' }),
+            body: JSON.stringify(comment)
+          }).catch(() => {});
+          return comment;
         }
       };
     })();
@@ -1352,10 +1444,13 @@
 
     const state = {
       items: StorageService.getAll(),
+      comments: StorageService.getCachedComments(),
       type: 'all',
       category: 'all',
       query: '',
       showArchived: true,
+      editingItemId: null,
+      activeCommentItemId: null,
       pendingUndo: null,
       undoTimerId: null
     };
@@ -1408,7 +1503,14 @@
       feedCount: document.getElementById('feed-count'),
       feedGrid: document.getElementById('feed-grid'),
       createModal: document.getElementById('create-modal'),
+      createModalTitle: document.getElementById('create-modal-title'),
       teamModal: document.getElementById('team-modal'),
+      commentsModal: document.getElementById('comments-modal'),
+      commentsItemTitle: document.getElementById('comments-item-title'),
+      commentsList: document.getElementById('comments-list'),
+      commentForm: document.getElementById('comment-form'),
+      commentAuthor: document.getElementById('comment-author'),
+      commentText: document.getElementById('comment-text'),
       createForm: document.getElementById('create-form'),
       typeSegmented: document.getElementById('type-segmented'),
       fieldType: document.getElementById('field-type'),
@@ -1486,6 +1588,10 @@
       dom.clearSearchBtn.classList.toggle('visible', state.query.length > 0);
     }
 
+    function isOwner(item) {
+      return Boolean(item.authorToken && item.authorToken === StorageService.getAuthorToken());
+    }
+
     function renderCard(item) {
       const safeId = escapeHTML(item.id);
       const isLost = item.type === 'lost';
@@ -1494,6 +1600,11 @@
       const returnedBadge = item.returned ? '<span class="badge badge-returned">ВОЗВРАЩЕНО</span>' : '';
       const statusLabel = item.returned ? 'Вернуть в активные' : 'Отметить как возвращено';
       const cardClass = item.returned ? 'card is-returned' : 'card';
+      const commentsCount = state.comments.filter((c) => c.item_id === item.id).length;
+      const ownerActions = isOwner(item)
+        ? `<button type="button" class="btn-ghost btn-sm" data-action="edit" data-id="${safeId}">Редактировать</button>
+           <button type="button" class="btn-ghost btn-sm" data-action="delete" data-id="${safeId}">Удалить</button>`
+        : '';
 
       return `
         <article class="${cardClass}" data-id="${safeId}">
@@ -1541,9 +1652,10 @@
               <button type="button" class="btn-ghost btn-sm btn-status" data-action="toggle-return" data-id="${safeId}">
                 ${statusLabel}
               </button>
-              <button type="button" class="btn-ghost btn-sm" data-action="delete" data-id="${safeId}">
-                Удалить
+              <button type="button" class="btn-ghost btn-sm" data-action="comments" data-id="${safeId}">
+                Комментарии (${commentsCount})
               </button>
+              ${ownerActions}
             </div>
           </div>
         </article>
@@ -1575,6 +1687,26 @@
       }
 
       dom.feedGrid.innerHTML = visible.map(renderCard).join('');
+    }
+
+    function renderCommentsModal(itemId) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item) return;
+      dom.commentsItemTitle.textContent = item.title;
+      const list = state.comments.filter((c) => c.item_id === itemId);
+      if (list.length === 0) {
+        dom.commentsList.innerHTML = '<div style="font-size: 13px; color: var(--muted); padding: 12px; border: 1px dashed var(--border);">Комментариев пока нет. Будьте первым.</div>';
+      } else {
+        dom.commentsList.innerHTML = list.map((c) => `
+          <div style="border: 1px solid var(--border); padding: 10px; background: var(--surface);">
+            <div style="display: flex; justify-content: space-between; font-size: 11px; font-family: var(--font-mono); color: var(--muted); margin-bottom: 4px;">
+              <strong style="color: var(--ink);">${escapeHTML(c.author_name)}</strong>
+              <span>${escapeHTML(formatDate(c.created_at))}</span>
+            </div>
+            <div style="font-size: 13px; overflow-wrap: anywhere;">${escapeHTML(c.text)}</div>
+          </div>
+        `).join('');
+      }
     }
 
     function renderAll() {
@@ -1649,6 +1781,8 @@
     }
 
     function resetCreateForm() {
+      state.editingItemId = null;
+      dom.createModalTitle.textContent = 'Новое объявление';
       dom.createForm.reset();
       dom.fieldType.value = 'lost';
       dom.typeSegmented.querySelectorAll('.segmented-btn').forEach((btn) => {
@@ -1656,6 +1790,23 @@
       });
       syncQuickChips();
       clearFormErrors();
+    }
+
+    function openEditModal(item) {
+      resetCreateForm();
+      state.editingItemId = item.id;
+      dom.createModalTitle.textContent = 'Редактировать объявление';
+      dom.fieldType.value = item.type;
+      dom.typeSegmented.querySelectorAll('.segmented-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.formType === item.type);
+      });
+      dom.fieldTitle.value = item.title;
+      dom.fieldCategory.value = item.category;
+      dom.fieldLocation.value = item.location;
+      dom.fieldDescription.value = item.description;
+      dom.fieldContact.value = item.contact;
+      syncQuickChips();
+      openModal(dom.createModal);
     }
 
     async function copyText(text) {
@@ -1712,10 +1863,30 @@
         return;
       }
 
+      if (action === 'comments' && id) {
+        state.activeCommentItemId = id;
+        dom.commentForm.reset();
+        dom.commentForm.querySelectorAll('.field-error').forEach((el) => {
+          el.textContent = '';
+          el.classList.remove('visible');
+        });
+        renderCommentsModal(id);
+        openModal(dom.commentsModal);
+        return;
+      }
+
+      if (action === 'edit' && id) {
+        const target = state.items.find((item) => item.id === id);
+        if (!target || !isOwner(target)) return;
+        openEditModal(target);
+        return;
+      }
+
       if (action === 'delete' && id) {
         const index = state.items.findIndex((item) => item.id === id);
         if (index === -1) return;
         const removedItem = state.items[index];
+        if (!isOwner(removedItem)) return;
 
         // Optimistic UI: мгновенно удаляем и сохраняем точку отката на 5 сек
         state.items = state.items.filter((item) => item.id !== id);
@@ -1906,6 +2077,19 @@
 
       if (hasError) return;
 
+      if (state.editingItemId) {
+        const editId = state.editingItemId;
+        state.items = state.items.map((item) =>
+          item.id === editId ? { ...item, ...payload } : item
+        );
+        StorageService.update(editId, payload);
+        state.editingItemId = null;
+        closeAllModals();
+        renderAll();
+        showToast('Объявление обновлено');
+        return;
+      }
+
       const created = StorageService.create(payload);
       state.items = [created, ...state.items];
       state.type = 'all';
@@ -1913,6 +2097,35 @@
       closeAllModals();
       renderAll();
       showToast('Объявление опубликовано');
+    });
+
+    dom.commentForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      dom.commentForm.querySelectorAll('.field-error').forEach((el) => {
+        el.textContent = '';
+        el.classList.remove('visible');
+      });
+      const author = dom.commentAuthor.value.trim();
+      const text = dom.commentText.value.trim();
+      let hasError = false;
+      if (!author) {
+        const err = dom.commentForm.querySelector('[data-error-for="comment-author"]');
+        if (err) { err.textContent = 'Укажите имя.'; err.classList.add('visible'); }
+        hasError = true;
+      }
+      if (!text) {
+        const err = dom.commentForm.querySelector('[data-error-for="comment-text"]');
+        if (err) { err.textContent = 'Введите текст комментария.'; err.classList.add('visible'); }
+        hasError = true;
+      }
+      if (hasError || !state.activeCommentItemId) return;
+
+      const created = StorageService.createComment(state.activeCommentItemId, author, text);
+      state.comments = [...state.comments, created];
+      dom.commentText.value = '';
+      renderCommentsModal(state.activeCommentItemId);
+      renderFeed();
+      showToast('Комментарий добавлен');
     });
 
     // Горячие клавиши: "/" — фокус на поиск, "Esc" — закрытие модального окна
@@ -1945,6 +2158,12 @@
       if (Array.isArray(remoteItems)) {
         state.items = remoteItems;
         renderAll();
+      }
+    });
+    StorageService.fetchComments().then((remoteComments) => {
+      if (Array.isArray(remoteComments)) {
+        state.comments = remoteComments;
+        renderFeed();
       }
     });
   </script>

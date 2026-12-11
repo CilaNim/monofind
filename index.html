@@ -898,7 +898,7 @@
     <div class="container header-inner">
       <div class="brand-block">
         <h1 class="brand-title">monofind</h1>
-        <span class="brand-sub">бюро находок / sprint mvp</span>
+        <span class="brand-sub">бюро находок</span>
       </div>
       <div class="header-actions">
         <div class="stats-strip" aria-live="polite">
@@ -906,7 +906,6 @@
           <span>Возвращено: <strong id="stat-returned">0</strong></span>
         </div>
         <button type="button" id="open-admin-btn" class="btn-ghost">Админка</button>
-        <button type="button" id="open-team-btn" class="btn-ghost">Команда / Спринт</button>
         <button type="button" id="open-create-btn" class="btn-primary">+ Добавить объявление</button>
       </div>
     </div>
@@ -966,9 +965,9 @@
         <span><strong>monofind</strong></span>
         <span>/ — поиск</span>
         <span>Esc — закрыть окно</span>
+        <span>Удаление через админа: <strong>@CiLaNiM</strong> · <strong>+996700024006</strong></span>
       </div>
       <div class="footer-actions">
-        <button type="button" id="footer-team-btn" class="btn-ghost btn-sm">О команде / Sprint Board</button>
         <button type="button" id="reset-demo-btn" class="btn-ghost btn-sm">Сбросить демо</button>
       </div>
     </div>
@@ -1229,6 +1228,19 @@
       }
 
       const MY_AUTHOR_TOKEN = getAuthorToken();
+      let MY_IP = null;
+
+      async function fetchClientIp() {
+        try {
+          const res = await fetch('https://api.ipify.org?format=json');
+          if (!res.ok) return null;
+          const data = await res.json();
+          MY_IP = data && data.ip ? String(data.ip) : null;
+          return MY_IP;
+        } catch (err) {
+          return null;
+        }
+      }
 
       function apiHeaders(extra = {}) {
         return {
@@ -1250,6 +1262,7 @@
           contact: row.contact,
           returned: Boolean(row.returned),
           authorToken: row.author_token || row.authorToken || null,
+          authorIp: row.author_ip || row.authorIp || null,
           createdAt: row.created_at || row.createdAt || new Date().toISOString()
         };
       }
@@ -1265,6 +1278,7 @@
           contact: item.contact,
           returned: Boolean(item.returned),
           author_token: item.authorToken || null,
+          author_ip: item.authorIp || null,
           created_at: item.createdAt
         };
       }
@@ -1369,6 +1383,10 @@
         getAuthorToken() {
           return MY_AUTHOR_TOKEN;
         },
+        getClientIp() {
+          return MY_IP;
+        },
+        fetchClientIp,
         getAll() {
           return readRaw();
         },
@@ -1399,6 +1417,7 @@
             contact: payload.contact.trim(),
             returned: false,
             authorToken: MY_AUTHOR_TOKEN,
+            authorIp: MY_IP,
             createdAt: new Date().toISOString()
           };
           const next = [newItem, ...items];
@@ -1720,6 +1739,8 @@
     }
 
     function isOwner(item) {
+      const ip = StorageService.getClientIp();
+      if (ip && item.authorIp && item.authorIp === ip) return true;
       return Boolean(item.authorToken && item.authorToken === StorageService.getAuthorToken());
     }
 
@@ -1730,7 +1751,6 @@
     }
 
     function canDelete(item) {
-      if (isOwner(item)) return true;
       const adm = getMyAdminRecord();
       return Boolean(adm && (adm.role === 'creator' || adm.can_delete));
     }
@@ -1756,7 +1776,9 @@
         : '';
       const deleteBtn = canDelete(item)
         ? `<button type="button" class="btn-ghost btn-sm" data-action="delete" data-id="${safeId}">Удалить</button>`
-        : '';
+        : (isOwner(item)
+          ? `<button type="button" class="btn-ghost btn-sm" data-action="request-delete" data-id="${safeId}">Удалить (через админа)</button>`
+          : '');
       const ownerActions = `${editBtn}${deleteBtn}`;
 
       return `
@@ -2081,6 +2103,11 @@
         return;
       }
 
+      if (action === 'request-delete') {
+        showToast('Для удаления напишите админу: @CiLaNiM или +996700024006', { duration: 5000 });
+        return;
+      }
+
       if (action === 'delete' && id) {
         const index = state.items.findIndex((item) => item.id === id);
         if (index === -1) return;
@@ -2181,10 +2208,6 @@
       openModal(dom.createModal);
     });
 
-    document.getElementById('open-team-btn').addEventListener('click', () => {
-      openModal(dom.teamModal);
-    });
-
     document.getElementById('open-admin-btn').addEventListener('click', () => {
       renderAdminModal();
       openModal(dom.adminModal);
@@ -2250,10 +2273,6 @@
       renderAdminModal();
       renderFeed();
       showToast('Права админа отозваны');
-    });
-
-    document.getElementById('footer-team-btn').addEventListener('click', () => {
-      openModal(dom.teamModal);
     });
 
     document.getElementById('reset-demo-btn').addEventListener('click', () => {
@@ -2420,6 +2439,9 @@
 
     // Первый рендер и синхронизация с PostgreSQL (Supabase)
     renderAll();
+    StorageService.fetchClientIp().then(() => {
+      renderFeed();
+    });
     StorageService.fetchAll().then((remoteItems) => {
       if (Array.isArray(remoteItems)) {
         state.items = remoteItems;
